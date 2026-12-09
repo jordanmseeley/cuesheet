@@ -9,9 +9,10 @@ stalls. Details in docs/DECISIONS.md.
 swift build
 python3 -m http.server 8765 -d spike/web    # leave running; serves the Chrome logger
 ```
-Open http://localhost:8765 in Google Chrome (not Brave: it blocks Google's
-speech servers, so the cloud baseline fails with a `network` error) and allow the microphone once. Your terminal
-app will also ask for microphone access the first time you run `live`.
+Open http://localhost:8765 in Google Chrome and allow the microphone once. Not
+Brave: it blocks Google's speech servers, so the cloud baseline fails with a
+`network` error. Your terminal app will also ask for microphone access the first
+time you run `live`.
 
 Use the same microphone for everything (AirPods or a USB mic: pick the one you'll
 record with). Chrome and the CLI both read it at the same time.
