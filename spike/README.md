@@ -9,7 +9,7 @@ stalls. Details in docs/DECISIONS.md.
 swift build
 python3 -m http.server 8765 -d spike/web    # leave running; serves the Chrome logger
 ```
-Open http://localhost:8765 in Google Chrome (not Brave or Arc: they block Google's
+Open http://localhost:8765 in Google Chrome (not Brave: it blocks Google's
 speech servers, so the cloud baseline fails with a `network` error) and allow the microphone once. Your terminal
 app will also ask for microphone access the first time you run `live`.
 
