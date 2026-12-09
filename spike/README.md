@@ -9,15 +9,18 @@ stalls. Details in docs/DECISIONS.md.
 swift build
 python3 -m http.server 8765 -d spike/web    # leave running; serves the Chrome logger
 ```
-Open http://localhost:8765 in Chrome and allow the microphone once. Your terminal
-app will also ask for microphone access the first time you run `live`.
+Open http://localhost:8765 in Google Chrome and allow the microphone once. Not
+Brave: it blocks Google's speech servers, so the cloud baseline fails with a
+`network` error. Your terminal app will also ask for microphone access the first
+time you run `live`.
 
 Use the same microphone for everything (AirPods or a USB mic: pick the one you'll
 record with). Chrome and the CLI both read it at the same time.
 
 ## Record a take (about 2 minutes each)
-1. Pick a script you'd really record. Save it as `spike/takes/<name>/script.md`.
-   Use `[NEXT SLIDE]` and other cues the way you normally would.
+1. Copy a script into the take folder as `spike/takes/<name>/script.md`. The five in
+   `spike/scripts/` each exercise one kind of take, with stage directions in
+   `[brackets]`; or use a script you'd really record.
 2. Start the on-device engine:
    ```sh
    .build/debug/cuesheet-spike live spike/takes/<name>
