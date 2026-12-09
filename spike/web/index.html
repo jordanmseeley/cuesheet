@@ -87,7 +87,12 @@ function startSession(lang) {
   rec.onerror = (e) => {
     if (e.error === "no-speech" || e.error === "aborted") return;
     $("status").textContent = `Error: ${e.error}${e.message ? " — " + e.message : ""}`;
-    if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") stop();
+    if (e.error === "network") {
+      $("status").textContent = navigator.brave
+        ? "Error: network. This is Brave, which blocks Google's speech servers. Open this page in Google Chrome."
+        : "Error: network. Chrome couldn't reach Google's speech servers. Check your connection, VPN or firewall.";
+    }
+    if (["not-allowed", "service-not-allowed", "language-not-supported", "network"].includes(e.error)) stop();
   };
   // Chrome ends sessions after silence or a time limit; restart while running.
   rec.onend = () => { if (running) startSession(lang); };
@@ -95,7 +100,11 @@ function startSession(lang) {
 }
 
 async function start() {
-  if (!SR) { $("status").textContent = "This browser has no Web Speech API. Use Chrome."; return; }
+  if (!SR) { $("status").textContent = "This browser has no Web Speech API. Use Google Chrome."; return; }
+  if (navigator.brave && $("engine").value === "chrome-cloud") {
+    $("status").textContent = "This is Brave, which blocks Google's speech servers. Open this page in Google Chrome.";
+    return;
+  }
   engine = $("engine").value;
   const lang = $("lang").value;
   try {
