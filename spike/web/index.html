@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cuesheet spike — Chrome Web Speech logger</title>
+<style>
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1d1d1f; }
+  h1 { font-size: 20px; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  select, button { font: inherit; padding: 6px 12px; }
+  button.primary { background: #0a66ff; color: white; border: 0; border-radius: 6px; }
+  #status { margin: 12px 0; font-weight: 600; }
+  #heard { min-height: 6em; padding: 12px; background: #f4f4f6; border-radius: 8px; white-space: pre-wrap; }
+  #heard .v { color: #888; }
+  .note { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Chrome Web Speech logger</h1>
+<p class="note">Logs every recognition result with a wall-clock timestamp, in the same format as
+<code>cuesheet-spike live</code>, so both can be scored against the same take. Serve this page from
+localhost (see spike/README.md) so Chrome remembers the microphone permission.</p>
+
+<label for="engine">Engine</label>
+<select id="engine">
+  <option value="chrome-cloud">Cloud (Google servers) — the baseline</option>
+  <option value="chrome-ondevice">On-device (processLocally)</option>
+</select>
+<label for="lang">Language</label>
+<select id="lang"><option>en-US</option><option>en-GB</option></select>
+
+<p>
+  <button id="start" class="primary">Start</button>
+  <button id="stop" disabled>Stop</button>
+  <button id="save" disabled>Download log</button>
+</p>
+<div id="status">Idle.</div>
+<div id="heard"></div>
+
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const $ = (id) => document.getElementById(id);
+const now = () => performance.timeOrigin + performance.now();
+
+let rec = null, running = false, lines = [], engine = "", committedText = "", volatileText = "";
+
+function log(committed, volatile) {
+  lines.push(JSON.stringify({ t: now(), committed, volatile }));
+  if (committed) committedText += (committedText ? " " : "") + committed;
+  volatileText = volatile;
+  $("heard").innerHTML = "";
+  $("heard").append(committedText + " ");
+  const v = document.createElement("span"); v.className = "v"; v.textContent = volatileText;
+  $("heard").append(v);
+}
+
+async function prepareOnDevice(lang) {
+  if (!("processLocally" in SR.prototype) && !SR.available) {
+    throw new Error("This Chrome has no on-device Web Speech (needs Chrome 139+).");
+  }
+  const opts = { langs: [lang], processLocally: true };
+  const state = SR.available ? await SR.available(opts) : "available";
+  if (state === "unavailable") throw new Error(`On-device recognition is unavailable for ${lang}.`);
+  if (state !== "available") {
+    $("status").textContent = `Downloading the on-device model for ${lang}…`;
+    const ok = await SR.install(opts);
+    if (!ok) throw new Error("Model install failed.");
+  }
+}
+
+function startSession(lang) {
+  rec = new SR();
+  rec.lang = lang;
+  rec.continuous = true;
+  rec.interimResults = true;
+  if (engine === "chrome-ondevice") rec.processLocally = true;
+  let finalsSeen = 0;  // per session: results[] restarts at 0 each session
+  rec.onresult = (e) => {
+    let committed = [], volatile = [];
+    for (let i = finalsSeen; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal && i === finalsSeen) { committed.push(r[0].transcript.trim()); finalsSeen++; }
+      else volatile.push(r[0].transcript.trim());
+    }
+    log(committed.join(" "), volatile.join(" "));
+  };
+  rec.onerror = (e) => {
+    if (e.error === "no-speech" || e.error === "aborted") return;
+    $("status").textContent = `Error: ${e.error}${e.message ? " — " + e.message : ""}`;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") stop();
+  };
+  // Chrome ends sessions after silence or a time limit; restart while running.
+  rec.onend = () => { if (running) startSession(lang); };
+  rec.start();
+}
+
+async function start() {
+  if (!SR) { $("status").textContent = "This browser has no Web Speech API. Use Chrome."; return; }
+  engine = $("engine").value;
+  const lang = $("lang").value;
+  try {
+    if (engine === "chrome-ondevice") await prepareOnDevice(lang);
+  } catch (err) { $("status").textContent = err.message; return; }
+  lines = [JSON.stringify({ engine })];
+  committedText = ""; volatileText = "";
+  running = true;
+  startSession(lang);
+  $("status").textContent = `● Listening (${engine}). Read your script, then press Stop.`;
+  $("start").disabled = true; $("stop").disabled = false; $("save").disabled = true;
+}
+
+function stop() {
+  running = false;
+  if (rec) rec.stop();
+  $("status").textContent = `Stopped. ${lines.length - 1} results logged.`;
+  $("start").disabled = false; $("stop").disabled = true; $("save").disabled = lines.length < 2;
+}
+
+function save() {
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "application/x-ndjson" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${engine}.jsonl`;
+  a.click();
+}
+
+$("start").onclick = start;
+$("stop").onclick = stop;
+$("save").onclick = save;
+</script>
+</body>
+</html>

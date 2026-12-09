@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+.DS_Store
+# Spike takes hold your voice and your scripts. They stay local; only reviewed
+# transcript logs are copied into Tests/PrompterCoreTests/Fixtures.
+spike/takes/
+*.caf
+*.aiff
+*.wav
+*.m4a

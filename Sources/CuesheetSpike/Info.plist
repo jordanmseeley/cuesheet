@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.cuesheet.spike</string>
+	<key>CFBundleName</key>
+	<string>cuesheet-spike</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Cuesheet listens to you read your script so it can follow along. Audio stays on this Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Cuesheet transcribes your voice on this Mac to follow your place in the script.</string>
+</dict>
+</plist>

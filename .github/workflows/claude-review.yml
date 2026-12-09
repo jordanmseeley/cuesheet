@@ -1,0 +1,58 @@
+# Reviewer agent. A separate agent from the builder: it checks each PR against
+# the issue it closes and the interview behind that issue, then leaves a review.
+name: Claude reviewer
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: swift build
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # PRs opened by the builder come from the Claude app's bot; review those too.
+          allowed_bots: claude
+          # The action blocks commands that run PR code (swift test) unless the author is
+          # confirmed to have write access, which the Claude bot isn't. Trust only the
+          # builder's PRs and the owner's; keep the restriction for anyone else.
+          restrict_untrusted_prs: ${{ github.event.pull_request.user.login != 'claude[bot]' && github.event.pull_request.author_association != 'OWNER' }}
+          claude_args: |
+            --max-turns 15
+            --allowedTools "Bash(gh:*),Bash(git:*),Bash(swift test:*),Read,Glob,Grep"
+          prompt: |
+            You are the reviewer for PR #${{ github.event.pull_request.number }} in ${{ github.repository }}.
+            You did not write this code. Review it as the product owner's second pair of eyes.
+
+            1. Read CLAUDE.md and PRODUCT.md.
+            2. Find the issue this PR closes (gh pr view, gh issue view). Read its approved plan comment and
+               the research note it links to under research/.
+            3. Check, in this order:
+               - Does the change solve what the user actually reported in the interview, not just the issue title?
+               - Does it stay inside the approved plan? Flag anything beyond it.
+               - Correctness and edge cases. Run `swift test`.
+               - PrompterCore stays pure Swift (no AppKit, SwiftUI, AVFoundation or Speech imports).
+               - Tracker changes: does every fixture still pass, and is there a new fixture for the bug fixed?
+               - Privacy: no audio committed, no confidential script text quoted.
+            4. Post one review with `gh pr review --comment` (GitHub won't let you approve or request
+               changes on PRs opened by the Claude app). Start it with a one-line verdict, either
+               "Ready for the owner to merge" or "Changes requested", then a short, numbered list.
+               Be specific and brief.
+            Never merge, push or edit files.
